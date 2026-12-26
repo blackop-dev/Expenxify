@@ -3,6 +3,7 @@ import os
 
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
+from sqlalchemy.orm import declarative_base
 
 load_dotenv()
 
@@ -15,6 +16,8 @@ engine = create_engine(
     DATABASE_URL,
     pool_pre_ping=True
 )
+
+Base = declarative_base()
 
 
 def test_connection():
