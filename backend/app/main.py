@@ -1,9 +1,10 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import Session
 
 from app.models.expense import Expense
-
-from app.services.google_sheets import (
+from app.database import get_db
+from app.services.expense_service import (
     get_all_expenses,
     get_expense_by_id,
     add_expense,
@@ -14,10 +15,6 @@ from app.services.google_sheets import (
 
 app = FastAPI(title="Expenxify API")
 
-
-# --------------------------------
-# CORS
-# --------------------------------
 
 app.add_middleware(
     CORSMiddleware,
@@ -32,53 +29,22 @@ app.add_middleware(
 )
 
 
-# --------------------------------
-# Basic Routes
-# --------------------------------
-
 @app.get("/")
 def root():
-    return {
-        "message": "Expenxify API is running"
-    }
+    return {"message": "Expenxify API is running"}
 
 
 @app.get("/health")
 def health():
-    return {
-        "status": "healthy"
-    }
+    return {"status": "healthy"}
 
-
-# --------------------------------
-# Generate Next ID
-# --------------------------------
-
-def get_next_id():
-
-    expenses = get_all_expenses()
-
-    if not expenses:
-        return 1
-
-    ids = [
-        expense["id"]
-        for expense in expenses
-    ]
-
-    return max(ids) + 1
-
-
-# --------------------------------
-# CREATE
-# --------------------------------
 
 @app.post("/expenses")
-def create_expense(expense: Expense):
-
-    expense.id = get_next_id()
-
-    created_expense = add_expense(expense)
+def create_expense(
+    expense: Expense,
+    db: Session = Depends(get_db)
+):
+    created_expense = add_expense(db, expense)
 
     return {
         "message": "Expense added successfully",
@@ -86,28 +52,19 @@ def create_expense(expense: Expense):
     }
 
 
-# --------------------------------
-# READ ALL
-# --------------------------------
-
 @app.get("/expenses")
-def get_expenses():
+def get_expenses(db: Session = Depends(get_db)):
+    expenses = get_all_expenses(db)
 
-    expenses = get_all_expenses()
+    return {"expenses": expenses}
 
-    return {
-        "expenses": expenses
-    }
-
-
-# --------------------------------
-# READ ONE
-# --------------------------------
 
 @app.get("/expenses/{expense_id}")
-def get_expense(expense_id: int):
-
-    expense = get_expense_by_id(expense_id)
+def get_expense(
+    expense_id: int,
+    db: Session = Depends(get_db)
+):
+    expense = get_expense_by_id(db, expense_id)
 
     if expense is None:
         raise HTTPException(
@@ -115,22 +72,17 @@ def get_expense(expense_id: int):
             detail="Expense not found"
         )
 
-    return {
-        "expense": expense
-    }
+    return {"expense": expense}
 
-
-# --------------------------------
-# UPDATE
-# --------------------------------
 
 @app.put("/expenses/{expense_id}")
 def update_expense_route(
     expense_id: int,
-    updated_expense: Expense
+    updated_expense: Expense,
+    db: Session = Depends(get_db)
 ):
-
     updated = update_expense(
+        db,
         expense_id,
         updated_expense
     )
@@ -147,14 +99,12 @@ def update_expense_route(
     }
 
 
-# --------------------------------
-# DELETE
-# --------------------------------
-
 @app.delete("/expenses/{expense_id}")
-def delete_expense_route(expense_id: int):
-
-    deleted = delete_expense(expense_id)
+def delete_expense_route(
+    expense_id: int,
+    db: Session = Depends(get_db)
+):
+    deleted = delete_expense(db, expense_id)
 
     if deleted is None:
         raise HTTPException(

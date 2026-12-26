@@ -3,7 +3,7 @@ import os
 
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
-from sqlalchemy.orm import declarative_base
+from sqlalchemy.orm import declarative_base, sessionmaker
 
 load_dotenv()
 
@@ -17,7 +17,21 @@ engine = create_engine(
     pool_pre_ping=True
 )
 
+SessionLocal = sessionmaker(
+    autocommit=False,
+    autoflush=False,
+    bind=engine
+)
+
 Base = declarative_base()
+
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
 
 
 def test_connection():
@@ -26,7 +40,6 @@ def test_connection():
             result = connection.execute(text("SELECT 1"))
             print("Database connection successful!")
             print("Test result:", result.scalar())
-
     except Exception as e:
         print("Database connection failed!")
         print("Error:", e)
